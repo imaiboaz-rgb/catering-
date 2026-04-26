@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catering Dashboard</title>
+
+<!-- 🔐 Content Security Policy -->
+<meta http-equiv="Content-Security-Policy"
+content="
+default-src 'self';
+script-src 'self';
+style-src 'self' 'unsafe-inline';
+img-src 'self' data:;
+connect-src 'self' http://localhost:5000;
+frame-ancestors 'none';
+">
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f5f5f5;
+}
+
+header {
+  background: #0f172a;
+  color: white;
+  padding: 15px;
+  text-align: center;
+}
+
+.container {
+  padding: 15px;
+  margin-bottom: 70px;
+}
+
+.card {
+  background: white;
+  padding: 15px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+button {
+  padding: 10px;
+  border: none;
+  border-radius: 6px;
+  margin-top: 5px;
+  width: 100%;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.accept { background: #16a34a; color: white; }
+.reject { background: #dc2626; color: white; }
+
+nav {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  display: flex;
+  background: #0f172a;
+}
+
+nav button {
+  flex: 1;
+  background: none;
+  color: white;
+  border: none;
+  padding: 15px;
+}
+
+.error {
+  color: red;
+  text-align: center;
+}
+</style>
+</head>
+
+<body>
+
+<header>Secure Cater Dashboard</header>
+
+<div class="container" id="orders"></div>
+<div id="error" class="error"></div>
+
+<nav>
+  <button id="ordersBtn">Orders</button>
+  <button id="menuBtn">Menu</button>
+  <button id="paymentsBtn">Payments</button>
+</nav>
+
+<script>
+"use strict";
+
+// 🔐 Basic sanitization (extra layer)
+function sanitize(text) {
+  if (typeof text !== "string") return "";
+  return text.replace(/[<>]/g, "");
+}
+
+// 🧱 Create safe DOM card
+function createOrderCard(order) {
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const name = document.createElement("h3");
+  name.textContent = sanitize(order.customer_name || "Unknown");
+
+  const guests = document.createElement("p");
+  guests.textContent = "Guests: " + (order.guests || 0);
+
+  const total = document.createElement("p");
+  total.textContent = "Total: " + (order.total_cost || 0);
+
+  const status = document.createElement("p");
+  status.textContent = "Status: " + sanitize(order.status || "pending");
+
+  const acceptBtn = document.createElement("button");
+  acceptBtn.className = "accept";
+  acceptBtn.textContent = "Accept";
+  acceptBtn.addEventListener("click", () => updateOrder(order.id, "accepted"));
+
+  const rejectBtn = document.createElement("button");
+  rejectBtn.className = "reject";
+  rejectBtn.textContent = "Reject";
+  rejectBtn.addEventListener("click", () => updateOrder(order.id, "rejected"));
+
+  card.appendChild(name);
+  card.appendChild(guests);
+  card.appendChild(total);
+  card.appendChild(status);
+  card.appendChild(acceptBtn);
+  card.appendChild(rejectBtn);
+
+  return card;
+}
+
+// 🔄 Load orders securely
+async function loadOrders() {
+  const container = document.getElementById("orders");
+  const errorBox = document.getElementById("error");
+
+  container.innerHTML = "";
+  errorBox.textContent = "";
+
+  try {
+    const res = await fetch("http://localhost:5000/orders", {
+      method: "GET",
+      credentials: "include"
+    });
+
+    if (!res.ok) throw new Error("Failed to fetch orders");
+
+    const data = await res.json();
+
+    if (!Array.isArray(data)) throw new Error("Invalid data");
+
+    data.forEach(order => {
+      const card = createOrderCard(order);
+      container.appendChild(card);
+    });
+
+  } catch (err) {
+    errorBox.textContent = "Unable to load orders. Please try again.";
+  }
+}
+
+// ✏️ Update order securely
+async function updateOrder(id, status) {
+  const errorBox = document.getElementById("error");
+  errorBox.textContent = "";
+
+  try {
+    const res = await fetch(`http://localhost:5000/orders/${id}`, {
+      method: "PUT",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status })
+    });
+
+    if (!res.ok) throw new Error("Update failed");
+
+    loadOrders();
+
+  } catch {
+    errorBox.textContent = "Failed to update order.";
+  }
+}
+
+// 🔘 Navigation handlers
+document.getElementById("ordersBtn").addEventListener("click", loadOrders);
+document.getElementById("menuBtn").addEventListener("click", () => {
+  alert("Menu page coming");
+});
+document.getElementById("paymentsBtn").addEventListener("click", () => {
+  alert("Payments page coming");
+});
+
+// 🚀 Init
+loadOrders();
+
+</script>
+
+</body>
+</html> 
